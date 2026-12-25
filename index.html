@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ใส่ข้อมูลลงภาพถ่าย</title>
+<meta name="claude:search" content="แอปใส่ข้อมูล EXIF ลงบนภาพถ่ายครั้งละหลายรูป เช่น สถานที่ วันเวลา กล้อง เลนส์ เลือกฟอนต์ ขนาด สี ระยะห่างของแต่ละแถว แล้วดาวน์โหลดเป็น JPEG หรือ ZIP หน้าจอสีเข้มแบบโปรแกรมแต่งภาพ Photo EXIF caption and watermark tool, batch photo stamp.">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#1d1e1f; --panel:#28292b; --field:#1a1b1c; --line:#3c3e41; --edge:#6d7075;
+  --text:#ecebe8; --muted:#a9abae; --accent:#ff9a3d; --on-accent:#231300; --bad:#ff8f80;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.55 "Leelawadee UI","Noto Sans Thai",Tahoma,sans-serif;
+  display:grid;grid-template:auto minmax(0,1fr) / 250px minmax(0,1fr) 340px}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0 auto 0 0;font-weight:700}
+h2{font-size:15px;margin:0 0 10px;font-weight:700}
+button,select,input{font:inherit;color:inherit}
+button{background:transparent;border:1px solid var(--edge);border-radius:6px;padding:6px 12px;cursor:pointer}
+button:hover:not(:disabled){background:#3a3c3f}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
+button.primary:hover:not(:disabled){background:#ffb068}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#list{overflow:auto;border-right:1px solid var(--line);padding:8px}
+.item{display:flex;align-items:center;border-radius:6px;margin-bottom:2px}
+.item:hover{background:#2b2d2f}
+.item.on{background:#3a3c3f}
+.item .pick{flex:1;min-width:0;display:flex;gap:10px;align-items:center;border:0;padding:6px;text-align:left;background:none}
+.item img{width:56px;height:56px;object-fit:cover;border-radius:3px;background:#000;flex:none}
+.item .nm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.item .st{display:block;font-size:12.5px;color:var(--muted);line-height:1.4}
+.item .rm{border:0;padding:4px 10px;color:var(--muted);font-size:18px}
+main{min-width:0;min-height:0;display:flex;flex-direction:column}
+#stage{flex:1;min-height:0;padding:20px;display:grid;place-items:center;overflow:hidden}
+#stage canvas{max-width:100%;max-height:100%;min-width:0;min-height:0;box-shadow:0 2px 18px #0008}
+#empty{max-width:440px;text-align:center}
+#empty p{color:var(--muted);margin:0 0 18px}
+#empty strong{display:block;font-size:22px;line-height:1.4;margin-bottom:6px}
+body.drag #stage{outline:2px dashed var(--accent);outline-offset:-10px}
+#status{padding:8px 16px;border-top:1px solid var(--line);min-height:40px;color:var(--muted);font-size:14px}
+#status.bad{color:var(--bad)}
+aside{overflow:auto;border-left:1px solid var(--line);background:var(--panel)}
+section{padding:16px;border-bottom:1px solid var(--line)}
+.f{display:block;margin-bottom:10px}
+.f>span,.lab{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);margin-bottom:3px}
+.f output{color:var(--text);font-variant-numeric:tabular-nums}
+select,input[type=text],input[type=datetime-local]{width:100%;background:var(--field);border:1px solid var(--edge);border-radius:6px;padding:6px 9px;min-width:0}
+input[type=range]{width:100%;accent-color:var(--accent);margin:4px 0}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;margin:0;flex:none}
+input[type=color]{width:46px;height:34px;padding:2px;background:var(--field);border:1px solid var(--edge);border-radius:6px}
+.ck{display:flex;gap:8px;align-items:center;padding:3px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.row button{font-size:14px;padding:4px 10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.hint{font-size:13px;color:var(--muted);margin:0 0 10px}
+.hint a{color:inherit}
+#pos{display:grid;grid-template-columns:repeat(3,38px);gap:4px}
+#pos button{height:28px;padding:0;display:grid;place-items:center}
+#pos button::after{content:"";width:12px;height:4px;background:var(--edge)}
+#pos button[aria-pressed=true]{border-color:var(--accent)}
+#pos button[aria-pressed=true]::after{background:var(--accent)}
+.frame #pos .notframe{visibility:hidden}
+@media(max-width:900px){
+  html,body{height:auto}
+  body{display:block}
+  #list{display:flex;border:0;border-bottom:1px solid var(--line)}
+  .item{flex:0 0 220px}
+  #stage{height:56vh}
+  aside{border:0}
+  #status{position:sticky;bottom:0;background:var(--bg)}
+}
+@media(pointer:coarse){
+  button,select,input[type=text],input[type=datetime-local]{min-height:44px;font-size:16px}
+  .row button{font-size:15px}
+  .item .rm{min-width:44px}
+  .ck{min-height:40px}
+  input[type=checkbox]{width:22px;height:22px}
+  input[type=range]{height:32px}
+  #pos{grid-template-columns:repeat(3,52px)}
+  #pos button{min-height:40px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>ใส่ข้อมูลลงภาพถ่าย</h1>
+  <button id="add">เพิ่มรูป</button>
+  <button id="clear" disabled>ล้างรายการ</button>
+  <button id="saveOne" disabled>ดาวน์โหลดรูปนี้</button>
+  <button id="saveZip" disabled>ดาวน์โหลดทั้งหมดเป็น ZIP</button>
+  <button id="saveDir" class="primary" disabled>บันทึกทั้งหมดลงโฟลเดอร์</button>
+  <input id="files" type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif" hidden>
+  <input id="fontFile" type="file" multiple accept=".ttf,.otf,.woff,.woff2" hidden>
+</header>
+
+<nav id="list" aria-label="รายการรูป"></nav>
+
+<main>
+  <div id="stage">
+    <div id="empty">
+      <strong>ลากรูปมาวางที่นี่ได้ทีละหลายรูป</strong>
+      <p>แอปจะอ่านสถานที่ วันเวลา กล้อง และเลนส์จาก EXIF แล้วพิมพ์ลงบนสำเนาของรูป ไฟล์ต้นฉบับไม่ถูกแก้ไข</p>
+      <button class="primary" id="add2">เลือกรูป</button>
+    </div>
+    <canvas id="view" hidden></canvas>
+  </div>
+  <div id="status" role="status">รองรับ JPEG, PNG, WebP และ AVIF</div>
+</main>
+
+<aside>
+  <section id="photoSec" hidden>
+    <h2>ข้อมูลของรูปนี้</h2>
+    <label class="f"><span>สถานที่</span><input type="text" id="o_place" placeholder="พิมพ์ชื่อสถานที่"></label>
+    <div class="row">
+      <button id="placeEmpty">ใช้กับรูปที่ไม่มีสถานที่</button>
+      <button id="placeAll">ใช้กับทุกรูป</button>
+    </div>
+    <p class="hint" id="mapHint"><a id="mapLink" target="_blank" rel="noopener">ดูจุดที่ถ่ายบนแผนที่</a></p>
+    <label class="f"><span>วันเวลาที่ถ่าย</span><input type="datetime-local" id="o_date"></label>
+    <label class="f"><span>กล้อง</span><input type="text" id="o_camera"></label>
+    <label class="f"><span>เลนส์</span><input type="text" id="o_lens"></label>
+    <div class="two">
+      <label class="f"><span>ทางยาวโฟกัส</span><input type="text" id="o_focal"></label>
+      <label class="f"><span>ค่าแสง</span><input type="text" id="o_exposure"></label>
+    </div>
+    <button id="reset">คืนค่าจาก EXIF</button>
+  </section>
+
+  <section>
+    <h2>ข้อมูลที่จะแสดง</h2>
+    <label class="ck"><input type="checkbox" data-s="showPlace">สถานที่</label>
+    <label class="ck"><input type="checkbox" data-s="showDate">วันที่ถ่าย</label>
+    <label class="ck"><input type="checkbox" data-s="showTime">เวลา</label>
+    <label class="ck"><input type="checkbox" data-s="showCamera">กล้อง</label>
+    <label class="ck"><input type="checkbox" data-s="showLens">เลนส์</label>
+    <label class="ck"><input type="checkbox" data-s="showFocal">ทางยาวโฟกัส (mm)</label>
+    <label class="ck" style="margin-bottom:10px"><input type="checkbox" data-s="showExposure">รูรับแสง ความเร็วชัตเตอร์ ISO</label>
+    <label class="f"><span>รูปแบบวันที่</span><select data-s="dateFmt" id="dateFmt"></select></label>
+    <label class="f"><span>การจัดบรรทัด</span><select data-s="layout">
+      <option value="lines">แยกหลายบรรทัด</option><option value="one">ต่อกันบรรทัดเดียว</option></select></label>
+  </section>
+
+  <section id="geoSec">
+    <h2>ชื่อสถานที่จาก GPS</h2>
+    <label class="f"><span>ความละเอียด</span><select data-s="placeLevel">
+      <option value="full">จุดที่ถ่าย อำเภอ จังหวัด</option>
+      <option value="mid">อำเภอ จังหวัด</option>
+      <option value="wide">จังหวัด ประเทศ</option></select></label>
+    <button id="geo" style="margin-bottom:8px">ค้นหาชื่อสถานที่</button>
+    <p class="hint" style="margin:0">เมื่อกดปุ่มนี้ พิกัดของรูป (ไม่รวมตัวรูป) จะถูกส่งไปที่ OpenStreetMap ถ้าไม่กด จะแสดงเป็นตัวเลขพิกัด ข้อมูลแผนที่ <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></p>
+  </section>
+
+  <section>
+    <h2>ตัวอักษร</h2>
+    <label class="f"><span>จัดรูปแบบของ</span><select id="rowSel"></select></label>
+    <p class="hint" id="rowHint"></p>
+    <label class="f"><span>ฟอนต์</span><select data-t="font" id="font"></select></label>
+    <div class="row">
+      <button id="allFonts">แสดงฟอนต์ทั้งหมดในเครื่อง</button>
+      <button id="addFont">เพิ่มไฟล์ฟอนต์</button>
+    </div>
+    <label class="f"><span>ขนาด <output id="sizeOut"></output></span><input type="range" data-t="size" min="1" max="12" step="0.1"></label>
+    <div class="row">
+      <label class="ck"><input type="checkbox" data-t="bold">ตัวหนา</label>
+      <label class="ck"><input type="checkbox" data-t="italic">ตัวเอียง</label>
+      <label class="ck" style="margin-left:auto">สี <input type="color" data-t="color" class="ov"><input type="color" data-t="frameText" class="fr"></label>
+    </div>
+    <button id="rowReset"></button>
+  </section>
+
+  <section>
+    <h2>ตำแหน่ง ระยะห่าง และพื้นหลัง</h2>
+    <label class="f"><span>วางข้อความ</span><select data-s="mode">
+      <option value="overlay">ทับบนภาพ</option><option value="frame">ในกรอบใต้ภาพ</option></select></label>
+    <div class="row" style="align-items:flex-start">
+      <div id="pos" role="group" aria-label="ตำแหน่งข้อความ"></div>
+    </div>
+    <div class="ov">
+      <label class="f"><span>พื้นหลังข้อความ</span><select data-s="back">
+        <option value="shadow">เงา</option><option value="box">แถบสีดำโปร่ง</option><option value="none">ไม่มี</option></select></label>
+    </div>
+    <label class="ck fr" style="margin-bottom:10px">สีกรอบ <input type="color" data-s="frameColor"></label>
+    <label class="f"><span>ระยะห่างระหว่างแถว <output id="leadOut"></output></span><input type="range" data-s="leading" min="-40" max="200" step="5"></label>
+    <label class="f"><span>ระยะห่างจากขอบ <output id="marginOut"></output></span><input type="range" data-s="margin" min="0" max="12" step="0.5"></label>
+  </section>
+
+  <section>
+    <h2>ไฟล์ที่บันทึก</h2>
+    <label class="f"><span>คุณภาพ JPEG <output id="qOut"></output></span><input type="range" data-s="quality" min="60" max="100" step="1"></label>
+    <label class="f"><span>ข้อความต่อท้ายชื่อไฟล์</span><input type="text" data-s="suffix"></label>
+    <label class="ck"><input type="checkbox" data-s="keepExif">เก็บ EXIF เดิมไว้ในไฟล์ใหม่ (รวมพิกัด GPS)</label>
+  </section>
+</aside>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+/* ---------- settings ---------- */
+const DEFAULTS = {showPlace:true,showDate:true,showTime:true,showCamera:true,showLens:true,showFocal:true,showExposure:false,
+  dateFmt:'thLong',layout:'lines',placeLevel:'full',font:'Leelawadee UI',size:3,bold:false,italic:false,color:'#ffffff',
+  frameText:'#222222',frameColor:'#ffffff',mode:'overlay',pos:'bl',back:'shadow',margin:3.5,leading:10,rows:{},quality:92,suffix:'_info',keepExif:true};
+let S = {...DEFAULTS};
+try { S = {...S, ...JSON.parse(localStorage.getItem('photoInfo') || '{}')}; } catch {}
+// Each row may override any of these; whatever it does not override follows the "all rows" style in S.
+const STYLE_KEYS = ['font','size','bold','italic','color','frameText'];
+const ROWS = {place:'สถานที่', date:'วันเวลา', gear:'กล้องและเลนส์', shot:'ทางยาวโฟกัสและค่าแสง'};
+S.rows = Object.fromEntries(Object.keys(ROWS).map(k => [k, {...S.rows?.[k]}]));
+let target = 'all';
+const styleOf = k => Object.fromEntries(STYLE_KEYS.map(x => [x, S.rows[k]?.[x] ?? S[x]]));
+const custom = k => Object.keys(S.rows[k]).length > 0;
+function setStyle(key, v){ (target === 'all' ? S : S.rows[target])[key] = v; persist(); }
+const persist = () => { try { localStorage.setItem('photoInfo', JSON.stringify(S)); } catch {} };
+
+// Inside a hosting frame (a claude.ai link) the browser blocks lookups on other sites, folder access and plain downloads.
+const FRAMED = self !== top;
+const photos = [];
+let cur = null, preview = null, busy = false, nextId = 1;
+
+function say(msg, bad){ $('status').textContent = msg; $('status').classList.toggle('bad', !!bad); }
+
+/* ---------- EXIF ---------- */
+const SIZES = [0,1,1,2,4,8,1,1,2,4,8,4,8];
+function parseTiff(buf){ // buf: Uint8Array starting at the TIFF header
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  const le = dv.getUint16(0) === 0x4949;
+  if (!le && dv.getUint16(0) !== 0x4D4D) return null;
+  const at = {}; // offsets of values rewritten on export
+  function ifd(off){
+    const out = {};
+    if (!off || off + 2 > buf.length) return out;
+    const n = dv.getUint16(off, le);
+    for (let i = 0; i < n; i++){
+      const e = off + 2 + i*12;
+      if (e + 12 > buf.length) break;
+      const tag = dv.getUint16(e, le), type = dv.getUint16(e+2, le), cnt = dv.getUint32(e+4, le);
+      const len = (SIZES[type] || 0) * cnt;
+      if (!len) continue;
+      const p = len <= 4 ? e+8 : dv.getUint32(e+8, le);
+      if (p + len > buf.length) continue;
+      if (type === 2){
+        out[tag] = new TextDecoder().decode(buf.subarray(p, p+len)).split('\0')[0].trim();
+      } else if (cnt <= 16){
+        const v = [];
+        for (let k = 0; k < cnt; k++){
+          const q = p + k*SIZES[type];
+          v.push(type === 3 ? dv.getUint16(q, le) : type === 4 ? dv.getUint32(q, le) : type === 9 ? dv.getInt32(q, le)
+            : type === 5 ? dv.getUint32(q, le)/dv.getUint32(q+4, le) : type === 10 ? dv.getInt32(q, le)/dv.getInt32(q+4, le)
+            : dv.getUint8(q));
+        }
+        out[tag] = v;
+      }
+      if ([0x0112,0xA001,0xA002,0xA003].includes(tag)) at[tag] = {p: e+8, type};
+    }
+    out.end = off + 2 + n*12;
+    return out;
+  }
+  const i0 = ifd(dv.getUint32(4, le));
+  const ex = ifd(i0[0x8769]?.[0]), gps = ifd(i0[0x8825]?.[0]);
+  return {i0, ex, gps, at, le, next: i0.end};
+}
+function findTiff(b){
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const str = (p,n) => String.fromCharCode(...b.subarray(p, p+n));
+  if (b.length < 16) return null;
+  if (dv.getUint16(0) === 0xFFD8){
+    let p = 2;
+    while (p + 4 < b.length && b[p] === 0xFF){
+      const m = b[p+1];
+      if (m === 0xFF){ p++; continue; }
+      if (m === 0xDA || m === 0xD9) break;
+      const len = dv.getUint16(p+2);
+      if (m === 0xE1 && str(p+4,6) === 'Exif\0\0') return b.slice(p+10, p+2+len);
+      p += 2 + len;
+    }
+  } else if (str(1,3) === 'PNG'){
+    let p = 8;
+    while (p + 8 <= b.length){
+      const len = dv.getUint32(p);
+      if (str(p+4,4) === 'eXIf') return b.slice(p+8, p+8+len);
+      p += 12 + len;
+    }
+  } else if (str(0,4) === 'RIFF' && str(8,4) === 'WEBP'){
+    let p = 12;
+    while (p + 8 <= b.length){
+      const len = dv.getUint32(p+4, true);
+      if (str(p,4) === 'EXIF'){
+        const d = b.slice(p+8, p+8+len);
+        return String.fromCharCode(...d.subarray(0,6)) === 'Exif\0\0' ? d.slice(6) : d;
+      }
+      p += 8 + len + (len & 1);
+    }
+  }
+  return null;
+}
+const trimNum = (n,d=1) => String(+n.toFixed(d));
+async function readExif(file){
+  const part = file.type === 'image/jpeg' ? file.slice(0, 2<<20) : file;
+  const raw = findTiff(new Uint8Array(await part.arrayBuffer()));
+  const info = {raw, place:'', date:'', camera:'', lens:'', focal:'', exposure:'', gps:null};
+  const t = raw && raw.length > 8 && parseTiff(raw);
+  if (!t) { info.raw = null; return info; }
+  const {i0, ex, gps} = t;
+  const make = i0[0x010F] || '', model = i0[0x0110] || '';
+  const brand = make.split(/\s+/)[0];
+  info.camera = !model ? make : brand && !model.toLowerCase().includes(brand.toLowerCase()) ? brand + ' ' + model : model;
+  const dm = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/.exec(ex[0x9003] || ex[0x9004] || '');
+  if (dm && dm[1] !== '0000') info.date = `${dm[1]}-${dm[2]}-${dm[3]}T${dm[4]}:${dm[5]}`;
+  info.lens = ex[0xA434] || i0[0xA434] || '';
+  const sp = ex[0xA432] || i0[0xA432];
+  if (!info.lens && sp && sp[0] > 0 && isFinite(sp[0])){
+    info.lens = (sp[0] === sp[1] ? trimNum(sp[0]) : trimNum(sp[0]) + '-' + trimNum(sp[1])) + 'mm';
+    if (sp[2] > 0 && isFinite(sp[2])) info.lens += ' f/' + trimNum(sp[2]) + (sp[3] > sp[2] && isFinite(sp[3]) ? '-' + trimNum(sp[3]) : '');
+  }
+  const fl = ex[0x920A]?.[0], eq = ex[0xA405]?.[0];
+  if (fl > 0 && isFinite(fl)) info.focal = trimNum(fl) + 'mm' + (eq && Math.abs(eq - fl) >= 1 ? ` (เทียบเท่า ${eq}mm)` : '');
+  const x = [], fn = ex[0x829D]?.[0], et = ex[0x829A]?.[0], iso = ex[0x8827]?.[0];
+  if (fn > 0 && isFinite(fn)) x.push('f/' + trimNum(fn));
+  if (et > 0 && isFinite(et)) x.push(et < 0.3 ? `1/${Math.round(1/et)}s` : trimNum(et) + 's');
+  if (iso) x.push('ISO ' + iso);
+  info.exposure = x.join('  ');
+  const dms = a => a[0] + (a[1] || 0)/60 + (a[2] || 0)/3600;
+  if (gps[2]?.length && gps[4]?.length){
+    const lat = dms(gps[2]) * (gps[1] === 'S' ? -1 : 1), lon = dms(gps[4]) * (gps[3] === 'W' ? -1 : 1);
+    if (isFinite(lat) && isFinite(lon) && (lat || lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) info.gps = {lat, lon};
+  }
+  return info;
+}
+/* Copy the original EXIF into a JPEG made by the canvas. Pixels are already rotated, so orientation becomes 1. */
+async function withExif(blob, raw, w, h){
+  if (!raw || raw.length > 65500) return blob;
+  const tiff = raw.slice(), t = parseTiff(tiff), dv = new DataView(tiff.buffer);
+  const put = (tag, v) => { const a = t.at[tag]; if (!a) return; a.type === 4 ? dv.setUint32(a.p, v, t.le) : a.type === 3 && dv.setUint16(a.p, v, t.le); };
+  put(0x0112, 1); put(0xA001, 1); put(0xA002, w); put(0xA003, h);
+  if (t.next + 4 <= tiff.length) dv.setUint32(t.next, 0, t.le); // drop the old embedded thumbnail
+  const b = new Uint8Array(await blob.arrayBuffer());
+  const cut = b[2] === 0xFF && b[3] === 0xE0 ? 4 + (b[4] << 8 | b[5]) : 2;
+  const len = tiff.length + 8;
+  return new Blob([b.subarray(0, cut), new Uint8Array([0xFF,0xE1,len>>8,len&255,0x45,0x78,0x69,0x66,0,0]), tiff, b.subarray(cut)], {type:'image/jpeg'});
+}
+
+/* ---------- text ---------- */
+const TH = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const THS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const EN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const FMT = {
+  thLong:(y,m,d)=>`${+d} ${TH[m-1]} ${+y+543}`, thShort:(y,m,d)=>`${+d} ${THS[m-1]} ${+y+543}`,
+  en:(y,m,d)=>`${+d} ${EN[m-1]} ${y}`, dmy:(y,m,d)=>`${d}/${m}/${y}`, iso:(y,m,d)=>`${y}-${m}-${d}`, film:(y,m,d)=>`'${y.slice(2)} ${m} ${d}`
+};
+function dateText(iso){
+  const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d:\d\d)/.exec(iso || '');
+  if (!m) return '';
+  const time = m[4] + (S.dateFmt.startsWith('th') ? ' น.' : '');
+  return [S.showDate && (FMT[S.dateFmt] || FMT.thLong)(m[1],m[2],m[3]), S.showTime && time].filter(Boolean).join('  ');
+}
+function gpsPlace(p){
+  if (p.addr){
+    const a = p.addr, uniq = xs => [...new Set(xs.filter(Boolean))].join(', ');
+    const spot = a.tourism || a.historic || a.attraction || a.leisure || a.natural || a.amenity || a.village || a.quarter || a.suburb || a.neighbourhood || a.town;
+    const dist = a.city_district || a.county || a.district || a.suburb || a.town || a.municipality;
+    const prov = a.province || a.state || a.city;
+    const r = S.placeLevel === 'wide' ? uniq([prov, a.country]) : S.placeLevel === 'mid' ? uniq([dist, prov]) : uniq([spot, dist, prov]);
+    if (r) return r;
+  }
+  const g = p.exif.gps;
+  return g ? `${Math.abs(g.lat).toFixed(5)}°${g.lat<0?'S':'N'}, ${Math.abs(g.lon).toFixed(5)}°${g.lon<0?'W':'E'}` : '';
+}
+const SEP = '  ·  ';
+const val = (p,k) => p.ov[k] ?? (k === 'place' ? gpsPlace(p) : p.exif[k]);
+function textRows(p){
+  const j = xs => xs.filter(Boolean).join(SEP);
+  return [ ['place', S.showPlace && val(p,'place')], ['date', dateText(val(p,'date'))],
+    ['gear', j([S.showCamera && val(p,'camera'), S.showLens && val(p,'lens')])],
+    ['shot', j([S.showFocal && val(p,'focal'), S.showExposure && val(p,'exposure')])] ].filter(r => r[1]);
+}
+const seg = window.Intl && Intl.Segmenter ? new Intl.Segmenter('th', {granularity:'word'}) : null;
+/* A line is a list of runs {t, st}; only the one-line layout puts runs of different styles on the same line. */
+const trimLine = line => {
+  const r = line.map(x => ({...x}));
+  while (r.length && !(r[0].t = r[0].t.replace(/^[\s·]+/, ''))) r.shift();
+  while (r.length && !(r[r.length-1].t = r[r.length-1].t.replace(/[\s·]+$/, ''))) r.pop();
+  return r;
+};
+const add = (line, t, st) => {
+  const last = line[line.length-1];
+  return last && last.st === st ? [...line.slice(0,-1), {t: last.t + t, st}] : [...line, {t, st}];
+};
+function layoutLines(ctx, p, base, max){
+  const styles = {};
+  const style = k => {
+    if (styles[k]) return styles[k];
+    const st = styleOf(k); st.fs = base*st.size/100;
+    st.css = `${st.italic?'italic ':''}${st.bold?700:400} ${st.fs}px "${st.font.replace(/["\\]/g,'')}", "Leelawadee UI", "Noto Sans Thai", Tahoma, sans-serif`;
+    ctx.font = st.css;
+    const fm = ctx.measureText('กี่ปูÅg');
+    st.asc = Math.max(fm.fontBoundingBoxAscent || 0, fm.actualBoundingBoxAscent);
+    st.desc = Math.max(fm.fontBoundingBoxDescent || 0, fm.actualBoundingBoxDescent);
+    return styles[k] = st;
+  };
+  const width = line => line.reduce((w, r) => { ctx.font = r.st.css; return w + (r.w = ctx.measureText(r.t).width); }, 0);
+  const fits = line => width(trimLine(line)) <= max;
+  const rows = textRows(p), out = [];
+  for (const group of S.layout === 'one' ? [rows] : rows.map(r => [r])){
+    let line = [];
+    const push = (t, st) => {
+      if (trimLine(line).length && !fits(add(line, t, st))){ out.push(line); line = []; }
+      line = add(line, t, st);
+    };
+    group.forEach(([k, text], i) => {
+      const st = style(k);
+      for (const item of (text + (i < group.length-1 ? SEP : '')).split(/(?<=·  )/)){ // break between items first, inside an item only when it is too long
+        if (fits([{t:item, st}])) push(item, st);
+        else (seg ? [...seg.segment(item)].map(x => x.segment) : item.split(/(?<=\s)/)).forEach(t => push(t, st));
+      }
+    });
+    out.push(line);
+  }
+  return out.map(trimLine).filter(l => l.length).map(runs => ({runs, w: width(runs),
+    asc: Math.max(...runs.map(r => r.st.asc)), desc: Math.max(...runs.map(r => r.st.desc))}));
+}
+
+/* ---------- drawing: every size is relative to the short side, so preview and export match ---------- */
+function draw(canvas, src, w, h, p){
+  const base = Math.min(w,h), fs = base*S.size/100, m = base*S.margin/100, frame = S.mode === 'frame';
+  const ctx = canvas.getContext('2d');
+  const box = !frame && S.back === 'box', pad = box ? fs*.6 : 0;
+  const lines = layoutLines(ctx, p, base, Math.max(fs, w - 2*m - 2*pad));
+  let textH = 0; // also gives each line its baseline, measured from the top of the text block
+  lines.forEach((l, i) => {
+    const prev = lines[i-1];
+    l.y = prev ? prev.y + Math.max(l.asc*.4, prev.desc + l.asc + fs*S.leading/100) : l.asc;
+    textH = Math.max(textH, l.y + l.desc);
+  });
+  const gap = Math.max(m, fs*.6);
+  canvas.width = Math.round(frame ? w + 2*m : w);
+  canvas.height = Math.round(frame ? h + m + (lines.length ? textH + 2*gap : m) : h);
+  if (frame || p.file.type !== 'image/jpeg'){ ctx.fillStyle = frame ? S.frameColor : '#ffffff'; ctx.fillRect(0,0,canvas.width,canvas.height); }
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, frame ? Math.round(m) : 0, frame ? Math.round(m) : 0, w, h);
+  if (!lines.length) return;
+  const [v, a] = S.pos, W = canvas.width;
+  const left = lw => a === 'l' ? m + pad : a === 'r' ? W - m - pad - lw : (W - lw)/2;
+  const top = frame ? m + h + gap : v === 't' ? m + pad : v === 'b' ? h - m - pad - textH : (h - textH)/2;
+  if (box){
+    const tw = Math.max(...lines.map(l => l.w));
+    ctx.fillStyle = 'rgba(0,0,0,.55)';
+    ctx.fillRect(left(tw) - pad, top - pad, tw + 2*pad, textH + 2*pad);
+  }
+  for (const l of lines){
+    let x = left(l.w);
+    for (const {t, st, w: rw} of l.runs){
+      ctx.font = st.css; ctx.fillStyle = frame ? st.frameText : st.color;
+      if (!frame && S.back === 'shadow'){ ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = st.fs*.3; ctx.shadowOffsetY = st.fs*.05; }
+      ctx.fillText(t, x, top + l.y); x += rw;
+    }
+  }
+  ctx.shadowColor = 'transparent';
+}
+function scaled(bmp, max){
+  const k = Math.min(1, max/Math.max(bmp.width,bmp.height)), c = document.createElement('canvas');
+  c.width = Math.max(1,Math.round(bmp.width*k)); c.height = Math.max(1,Math.round(bmp.height*k));
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bmp,0,0,c.width,c.height);
+  return c;
+}
+
+/* ---------- UI ---------- */
+function refresh(){
+  for (const el of document.querySelectorAll('[data-s]')){
+    const v = S[el.dataset.s];
+    if (el.type === 'checkbox') el.checked = v; else if (el.value !== String(v)) el.value = v;
+  }
+  const st = styleOf(target), own = Object.keys(ROWS).filter(custom);
+  for (const el of document.querySelectorAll('[data-t]')){
+    const v = st[el.dataset.t];
+    if (el.type === 'checkbox') el.checked = v; else if (el.value !== String(v)) el.value = v;
+  }
+  for (const o of $('rowSel').options) o.textContent = o.value === 'all' ? 'ทุกแถว' : ROWS[o.value] + (custom(o.value) ? ' (ตั้งแยก)' : '');
+  $('rowSel').value = target;
+  $('rowHint').textContent = target !== 'all' ? (custom(target) ? 'แถวนี้ใช้รูปแบบที่ตั้งแยกไว้' : 'แถวนี้ใช้รูปแบบเดียวกับทุกแถว ปรับค่าด้านล่างเพื่อตั้งแยก')
+    : own.length ? 'แถวที่ตั้งแยกไว้: ' + own.map(k => ROWS[k]).join(', ') + ' ส่วนที่ตั้งแยกจะไม่เปลี่ยนตามค่าด้านล่าง' : 'เลือกทีละแถวเพื่อตั้งฟอนต์ ขนาด หรือสีให้ต่างกัน';
+  $('rowReset').textContent = target === 'all' ? 'ให้ทุกแถวกลับมาเหมือนกัน' : 'ให้แถวนี้กลับไปเหมือนทุกแถว';
+  $('rowReset').disabled = target === 'all' ? !own.length : !custom(target);
+  $('leadOut').textContent = S.leading + '%';
+  const frame = S.mode === 'frame';
+  document.body.classList.toggle('frame', frame);
+  document.querySelectorAll('.ov').forEach(e => e.hidden = frame);
+  document.querySelectorAll('.fr').forEach(e => e.hidden = !frame);
+  document.querySelectorAll('#pos button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === S.pos || (frame && b.dataset.p === 'b' + S.pos[1])));
+  $('sizeOut').textContent = st.size + '%' + (cur ? ` (${Math.round(Math.min(cur.w,cur.h)*st.size/100)} px ในรูปนี้)` : ' ของด้านสั้น');
+  $('marginOut').textContent = S.margin + '%';
+  $('qOut').textContent = S.quality;
+  const n = photos.length;
+  for (const id of ['clear','saveOne','saveZip','saveDir']) $(id).disabled = !n || busy;
+  $('add').disabled = $('add2').disabled = busy;
+  $('geo').disabled = busy || !photos.some(p => p.exif.gps);
+  $('saveDir').textContent = n ? `บันทึกทั้งหมดลงโฟลเดอร์ (${n} รูป)` : 'บันทึกทั้งหมดลงโฟลเดอร์';
+  $('empty').hidden = !!n; $('view').hidden = !cur; $('photoSec').hidden = !cur;
+  if (cur){
+    for (const k of ['place','date','camera','lens','focal','exposure']){
+      const el = $('o_'+k); if (el !== document.activeElement) el.value = val(cur,k) || '';
+    }
+    const g = cur.exif.gps; $('mapHint').hidden = !g;
+    if (g) $('mapLink').href = `https://www.openstreetmap.org/?mlat=${g.lat.toFixed(5)}&mlon=${g.lon.toFixed(5)}#map=17/${g.lat.toFixed(5)}/${g.lon.toFixed(5)}`;
+    $('reset').disabled = !Object.keys(cur.ov).length;
+    if (preview) draw($('view'), preview, preview.width, preview.height, cur);
+  }
+  for (const p of photos){
+    p.el.classList.toggle('on', p === cur);
+    p.el.querySelector('.pick').setAttribute('aria-current', p === cur);
+    const miss = [['place','สถานที่'],['date','วันที่'],['camera','กล้อง'],['lens','เลนส์']].filter(([k]) => !val(p,k)).map(x => x[1]);
+    p.el.querySelector('.st').textContent = miss.length === 4 ? 'ไม่มีข้อมูล EXIF' : miss.length ? 'ไม่มี' + miss.join(', ') : 'ข้อมูลครบ';
+  }
+}
+async function select(p){
+  cur = p; preview = null;
+  if (p){
+    try {
+      const bmp = await createImageBitmap(p.file);
+      if (cur !== p){ bmp.close(); return; }
+      preview = scaled(bmp, 1800); bmp.close();
+    } catch { say(`เปิดรูป ${p.file.name} ไม่ได้ ไฟล์อาจถูกย้ายหรือลบไปแล้ว`, true); }
+  }
+  refresh();
+}
+function setBusy(b){ busy = b; refresh(); }
+
+async function addFiles(list){
+  if (busy) return;
+  const files = [...list]; if (!files.length) return;
+  busy = true; refresh();
+  const failed = []; let first = null;
+  for (const [i,file] of files.entries()){
+    say(`กำลังอ่านรูป ${i+1} จาก ${files.length}`);
+    try {
+      const bmp = await createImageBitmap(file);
+      const p = {id: nextId++, file, w: bmp.width, h: bmp.height, ov: {}, addr: null};
+      const th = scaled(bmp, 160); bmp.close();
+      try { p.exif = await readExif(file); }
+      catch { p.exif = {raw:null,place:'',date:'',camera:'',lens:'',focal:'',exposure:'',gps:null}; }
+      const el = document.createElement('div'); el.className = 'item';
+      const pick = document.createElement('button'); pick.className = 'pick';
+      const img = new Image(); img.alt = ''; img.src = th.toDataURL('image/jpeg', .8);
+      const tx = document.createElement('span'); tx.style.minWidth = 0;
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = nm.title = file.name;
+      const st = document.createElement('span'); st.className = 'st';
+      tx.append(nm, st); pick.append(img, tx);
+      const rm = document.createElement('button'); rm.className = 'rm'; rm.textContent = '×'; rm.setAttribute('aria-label', 'เอา ' + file.name + ' ออกจากรายการ');
+      el.append(pick, rm); p.el = el;
+      pick.onclick = () => select(p);
+      rm.onclick = () => { if (busy) return; const i = photos.indexOf(p); photos.splice(i,1); el.remove(); cur === p ? select(photos[i] || photos[i-1] || null) : refresh(); };
+      photos.push(p); $('list').append(el); first ??= p;
+    } catch { failed.push(file.name); }
+  }
+  busy = false;
+  if (first) await select(first); else refresh();
+  if (failed.length) say(`เปิดไม่ได้ ${failed.length} ไฟล์: ${failed.slice(0,4).join(', ')}${failed.length>4?' …':''} ถ้าเป็น HEIC หรือ RAW ให้แปลงเป็น JPEG ก่อน`, true);
+  else say(`เพิ่มแล้ว ${files.length} รูป`);
+}
+
+/* ---------- reverse geocoding ---------- */
+const geoCache = new Map();
+async function geocode(){
+  const todo = photos.filter(p => p.exif.gps && !p.addr);
+  setBusy(true); let ok = 0, bad = 0, last = 0;
+  for (const p of todo){
+    const {lat, lon} = p.exif.gps, key = lat.toFixed(4) + ',' + lon.toFixed(4);
+    say(`กำลังค้นหาชื่อสถานที่ ${ok+bad+1} จาก ${todo.length}`);
+    try {
+      if (!geoCache.has(key)){
+        await new Promise(r => setTimeout(r, Math.max(0, last + 1100 - Date.now()))); // service limit: 1 request per second
+        last = Date.now();
+        const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=th,en&lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`, {signal: AbortSignal.timeout(15000)});
+        if (!r.ok) throw 0;
+        const d = await r.json(); if (!d.address) throw 0;
+        geoCache.set(key, d.address);
+      }
+      p.addr = geoCache.get(key); ok++;
+    } catch { bad++; }
+  }
+  setBusy(false);
+  if (bad) say(`พบชื่อสถานที่ ${ok} รูป ค้นหาไม่สำเร็จ ${bad} รูป ตรวจอินเทอร์เน็ตแล้วกดอีกครั้ง หรือพิมพ์ชื่อเองได้`, true);
+  else say(todo.length ? `ใส่ชื่อสถานที่แล้ว ${ok} รูป` : 'ทุกรูปที่มี GPS มีชื่อสถานที่แล้ว');
+}
+
+/* ---------- export ---------- */
+let shrunk = 0;
+async function renderFile(p){
+  await fontsReady();
+  const bmp = await createImageBitmap(p.file), c = document.createElement('canvas');
+  try {
+    for (const limit of [Infinity, 16e6, 8e6, 4e6]){
+      const k = Math.min(1, Math.sqrt(limit/(bmp.width*bmp.height)));
+      if (limit < Infinity && k === 1) continue;
+      draw(c, bmp, Math.round(bmp.width*k), Math.round(bmp.height*k), p);
+      let drawn = false; // an over-large canvas stays blank without any error
+      try { const q = document.createElement('canvas'); q.width = q.height = 1; const x = q.getContext('2d'); x.drawImage(c, c.width-1, c.height-1, 1, 1, 0, 0, 1, 1); drawn = x.getImageData(0,0,1,1).data[3] === 255; } catch {}
+      const blob = drawn && await new Promise(r => c.toBlob(r, 'image/jpeg', S.quality/100));
+      if (!blob) continue;
+      if (k < 1) shrunk++;
+      return S.keepExif ? await withExif(blob, p.exif.raw, c.width, c.height) : blob;
+    }
+    throw new Error('encode');
+  } finally { bmp.close(); c.width = c.height = 0; }
+}
+const outName = (p, n) => p.file.name.replace(/\.[^.]+$/, '') + S.suffix.replace(/[\\/:*?"<>|]/g, '') + (n > 1 ? ` (${n})` : '') + '.jpg';
+async function download(blob, name){ // resolves to an error message, or '' when the file was handed over
+  if (FRAMED){
+    const d = window.claude?.use ? await window.claude.use('downloads') : null;
+    if (!d) return 'ดาวน์โหลดจากหน้านี้ไม่ได้ ลองเข้าสู่ระบบ Claude แล้วเปิดลิงก์ใหม่';
+    try { await d.save({filename: name, data: blob}); return ''; }
+    catch (e) {
+      return e.code === 'declined' ? 'ยังไม่ได้บันทึก เพราะไม่ได้กดยืนยันการดาวน์โหลด'
+        : e.code === 'too_large' ? 'ไฟล์ใหญ่เกินไป แบ่งบันทึกครั้งละน้อยรูปลง'
+        : e.code === 'rate_limited' ? 'มีหน้าต่างยืนยันค้างอยู่ รอสักครู่แล้วลองใหม่'
+        : e.code === 'host_unavailable' ? 'แอปนี้บันทึกไฟล์ไม่ได้ เปิดลิงก์ในเบราว์เซอร์แทน' : 'บันทึกไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง';
+    }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  return '';
+}
+async function eachPhoto(write){
+  shrunk = 0; setBusy(true); let ok = 0; const failed = [];
+  for (const [i,p] of photos.entries()){
+    say(`กำลังบันทึก ${i+1} จาก ${photos.length}: ${p.file.name}`);
+    try { await write(await renderFile(p), p); ok++; } catch { failed.push(p.file.name); }
+  }
+  setBusy(false);
+  return {ok, failed};
+}
+function report({ok, failed}, where){
+  if (failed.length) say(`บันทึกแล้ว ${ok} รูป ไม่สำเร็จ ${failed.length} รูป: ${failed.slice(0,4).join(', ')}`, true);
+  else say(`บันทึกแล้ว ${ok} รูป ${where}` + (shrunk ? ` (ย่อ ${shrunk} รูป เพราะเครื่องนี้ประมวลผลขนาดเต็มไม่ไหว)` : ''));
+}
+async function saveDir(){
+  let dir;
+  try { dir = await showDirectoryPicker({mode:'readwrite'}); }
+  catch (e) { if (e.name !== 'AbortError') say('เปิดโฟลเดอร์ไม่ได้ ใช้ปุ่มดาวน์โหลดเป็น ZIP แทนได้', true); return; }
+  report(await eachPhoto(async (blob, p) => {
+    let n = 1, name;
+    for (;; n++){ // never replace a file that is already there
+      name = outName(p, n);
+      try { await dir.getFileHandle(name); } catch (e) { if (e.name === 'NotFoundError') break; if (e.name !== 'TypeMismatchError') throw e; }
+    }
+    const w = await (await dir.getFileHandle(name, {create:true})).createWritable();
+    await w.write(blob); await w.close();
+  }), `ในโฟลเดอร์ ${dir.name}`);
+}
+const CRC = Uint32Array.from({length:256}, (_,n) => { for (let k=0;k<8;k++) n = n&1 ? 0xEDB88320^(n>>>1) : n>>>1; return n; });
+async function saveZip(){
+  const parts = [], central = [], used = new Set(); let off = 0;
+  const now = new Date(), dt = (now.getHours()<<11|now.getMinutes()<<5|now.getSeconds()>>1), dd = ((now.getFullYear()-1980)<<9|(now.getMonth()+1)<<5|now.getDate());
+  const res = await eachPhoto(async (blob, p) => {
+    let n = 1; while (used.has(outName(p,n).toLowerCase())) n++;
+    const name = outName(p,n), nb = new TextEncoder().encode(name), data = new Uint8Array(await blob.arrayBuffer());
+    if (off + data.length > 0xF0000000) throw new Error('zip too large');
+    used.add(name.toLowerCase());
+    let c = -1; for (let i=0;i<data.length;i++) c = CRC[(c^data[i])&255]^(c>>>8); c = (c^-1)>>>0;
+    const common = v => { v.setUint16(0,20,true); v.setUint16(2,0x800,true); v.setUint16(4,0,true); v.setUint16(6,dt,true); v.setUint16(8,dd,true); v.setUint32(10,c,true); v.setUint32(14,data.length,true); v.setUint32(18,data.length,true); v.setUint16(22,nb.length,true); };
+    const lh = new Uint8Array(30); new DataView(lh.buffer).setUint32(0,0x04034b50,true); common(new DataView(lh.buffer,4));
+    const ch = new Uint8Array(46), cv = new DataView(ch.buffer); cv.setUint32(0,0x02014b50,true); cv.setUint16(4,20,true); common(new DataView(ch.buffer,6)); cv.setUint32(42,off,true);
+    parts.push(lh, nb, blob); central.push(ch, nb); off += 30 + nb.length + data.length;
+  });
+  if (res.ok){
+    const cs = central.reduce((s,x) => s + x.length, 0), e = new Uint8Array(22), v = new DataView(e.buffer);
+    v.setUint32(0,0x06054b50,true); v.setUint16(8,res.ok,true); v.setUint16(10,res.ok,true); v.setUint32(12,cs,true); v.setUint32(16,off,true);
+    say('เตรียมไฟล์ ZIP เสร็จแล้ว กดยืนยันถ้ามีหน้าต่างถาม');
+    const err = await download(new Blob([...parts, ...central, e], {type:'application/zip'}), 'photos_info.zip');
+    if (err) return say(err, true);
+  }
+  report(res, 'เป็นไฟล์ photos_info.zip');
+}
+
+/* ---------- fonts ---------- */
+const COMMON = ['Leelawadee UI','Tahoma','TH Sarabun New','TH SarabunPSK','Sarabun','Noto Sans Thai','Noto Serif Thai','Kanit','Prompt','Mitr','Thonburi','Angsana New','Browallia New','Cordia New','JasmineUPC','LilyUPC','IrisUPC',
+  'Arial','Segoe UI','Calibri','Verdana','Georgia','Times New Roman','Garamond','Bahnschrift','Impact','Consolas','Courier New','Helvetica Neue'];
+const WEB = ['Sarabun','Noto Sans Thai','Noto Serif Thai','IBM Plex Sans Thai','Kanit','Prompt','Mitr','K2D','Bai Jamjuree','Chakra Petch','Krub','Niramit','Pridi','Taviraj','Trirong','Charm','Charmonman','Srisakdi','Itim','Sriracha'];
+const webLoads = new Map();
+function loadWebFont(name){
+  if (!webLoads.has(name)) webLoads.set(name, new Promise((ok, no) => {
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.onload = ok; l.onerror = no;
+    l.href = 'https://fonts.googleapis.com/css2?family=' + name.replace(/ /g, '+') + (['Itim','Sriracha'].includes(name) ? '' : ':wght@400;700') + '&display=swap';
+    document.head.append(l);
+  }).then(() => Promise.all([400,700].map(w => document.fonts.load(`${w} 20px "${name}"`, 'กี่Aé°·')))).then(() => true, () => { webLoads.delete(name); return false; }));
+  return webLoads.get(name);
+}
+const usedWebFonts = () => [...new Set(Object.keys(ROWS).map(k => styleOf(k).font))].filter(n => WEB.includes(n) && !localFonts.has(n));
+const localFonts = new Set();
+async function fontsReady(){ return (await Promise.all(usedWebFonts().map(loadWebFont))).every(Boolean); }
+async function useFonts(){ // draw again once a newly chosen web font has arrived
+  if (!usedWebFonts().length) return;
+  if (await fontsReady()) refresh(); else say('โหลดฟอนต์ออนไลน์ไม่ได้ ตรวจอินเทอร์เน็ต ระหว่างนี้จะใช้ฟอนต์สำรอง', true);
+}
+function installed(name){
+  const x = document.createElement('canvas').getContext('2d'), t = 'mmWWliกขฃฅ@1';
+  return ['monospace','serif','sans-serif'].some(g => { x.font = `60px ${g}`; const a = x.measureText(t).width; x.font = `60px "${name}", ${g}`; return x.measureText(t).width !== a; });
+}
+function addFonts(names){
+  const have = new Set([...$('font').options].map(o => o.value));
+  for (const n of names) if (!have.has(n)){ const o = new Option(n, n); o.style.fontFamily = `"${n}"`; $('font').add(o); have.add(n); }
+}
+async function allFonts(){
+  if (!window.queryLocalFonts) return say('เบราว์เซอร์นี้อ่านรายชื่อฟอนต์ในเครื่องไม่ได้ ใช้ Chrome หรือ Edge หรือเพิ่มไฟล์ฟอนต์เอง', true);
+  try {
+    const names = [...new Set((await queryLocalFonts()).map(f => f.family))].sort((a,b) => a.localeCompare(b));
+    if (!names.length) throw 0;
+    addFonts(names); refresh(); say(`มีฟอนต์ให้เลือก ${$('font').options.length} แบบ`);
+  } catch { say('ยังไม่ได้รับอนุญาตให้อ่านฟอนต์ กดอนุญาตเมื่อเบราว์เซอร์ถาม หรือเพิ่มไฟล์ฟอนต์เอง', true); }
+}
+async function loadFontFiles(files){
+  for (const f of files){
+    const name = f.name.replace(/\.[^.]+$/, '').replace(/["\\]/g, '');
+    try { document.fonts.add(await new FontFace(name, await f.arrayBuffer()).load()); localFonts.add(name); addFonts([name]); setStyle('font', name); say(`เพิ่มฟอนต์ ${name} แล้ว ใช้ได้จนกว่าจะปิดหน้านี้`); }
+    catch { say(`อ่านไฟล์ฟอนต์ ${f.name} ไม่ได้`, true); }
+  }
+  refresh();
+}
+
+/* ---------- wiring ---------- */
+for (const k in FMT) $('dateFmt').add(new Option(FMT[k]('2026','12','25'), k));
+for (const p of ['tl','tc','tr','ml','mc','mr','bl','bc','br']){
+  const b = document.createElement('button'); b.dataset.p = p; if (p[0] !== 'b') b.className = 'notframe';
+  b.setAttribute('aria-label', {t:'บน',m:'กลาง',b:'ล่าง'}[p[0]] + {l:'ซ้าย',c:'กลาง',r:'ขวา'}[p[1]]);
+  b.onclick = () => { S.pos = p; persist(); refresh(); };
+  $('pos').append(b);
+}
+{
+  const here = COMMON.filter(installed); here.forEach(n => localFonts.add(n));
+  const group = (label, names) => { const g = document.createElement('optgroup'); g.label = label; for (const n of names) g.append(new Option(n, n)); if (names.length) $('font').append(g); };
+  group('ฟอนต์ออนไลน์ (เหมือนกันทุกเครื่อง)', WEB.filter(n => !localFonts.has(n)));
+  group('ฟอนต์ในเครื่องนี้', here);
+}
+for (const o of [S, ...Object.values(S.rows)]){ // saved fonts that are no longer available
+  if (!o.font || [...$('font').options].some(x => x.value === o.font)) continue;
+  if (installed(o.font)) addFonts([o.font]);
+  else if (o === S) S.font = 'Sarabun';
+  else delete o.font;
+}
+$('rowSel').add(new Option('ทุกแถว', 'all'));
+for (const k in ROWS) $('rowSel').add(new Option(ROWS[k], k));
+$('rowSel').onchange = e => { target = e.target.value; refresh(); };
+$('rowReset').onclick = () => { setTimeout(useFonts); for (const k of target === 'all' ? Object.keys(ROWS) : [target]) S.rows[k] = {}; persist(); refresh(); };
+document.querySelectorAll('[data-t]').forEach(el => el.addEventListener('input', () => {
+  if (el.dataset.t === 'font') setTimeout(useFonts);
+  setStyle(el.dataset.t, el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value);
+  refresh();
+}));
+document.querySelectorAll('[data-s]').forEach(el => el.addEventListener('input', () => {
+  S[el.dataset.s] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value;
+  persist(); refresh();
+}));
+for (const k of ['place','date','camera','lens','focal','exposure']) $('o_'+k).addEventListener('input', e => { if (cur){ cur.ov[k] = e.target.value; refresh(); } });
+$('placeAll').onclick = () => { const v = $('o_place').value; photos.forEach(p => p.ov.place = v); refresh(); say(`ใช้สถานที่นี้กับ ${photos.length} รูปแล้ว`); };
+$('placeEmpty').onclick = () => { const v = $('o_place').value, t = photos.filter(p => !val(p,'place')); t.forEach(p => p.ov.place = v); refresh(); say(`ใส่สถานที่ให้ ${t.length} รูปที่ยังไม่มี`); };
+$('reset').onclick = () => { cur.ov = {}; refresh(); };
+$('add').onclick = $('add2').onclick = () => $('files').click();
+$('files').onchange = async e => { await addFiles(e.target.files); e.target.value = ''; };
+$('clear').onclick = () => { photos.length = 0; $('list').textContent = ''; select(null); say('ล้างรายการแล้ว ไฟล์ต้นฉบับยังอยู่ครบ'); };
+$('saveOne').onclick = async () => { const p = cur; setBusy(true); shrunk = 0; try { const err = await download(await renderFile(p), outName(p,1)); err ? say(err, true) : say(`ดาวน์โหลด ${outName(p,1)} แล้ว` + (shrunk ? ' (ย่อขนาด เพราะเครื่องนี้ประมวลผลขนาดเต็มไม่ไหว)' : '')); } catch { say(`บันทึก ${p.file.name} ไม่สำเร็จ`, true); } setBusy(false); };
+$('saveZip').onclick = saveZip; $('saveDir').onclick = saveDir; $('geo').onclick = geocode;
+const canDir = !!window.showDirectoryPicker && !FRAMED;
+$('saveDir').hidden = !canDir;
+$('allFonts').hidden = FRAMED || !window.queryLocalFonts;
+$('geoSec').hidden = FRAMED;
+if (!canDir) $('saveZip').className = 'primary';
+$('allFonts').onclick = allFonts;
+$('addFont').onclick = () => $('fontFile').click();
+$('fontFile').onchange = async e => { await loadFontFiles(e.target.files); e.target.value = ''; };
+let dragN = 0;
+addEventListener('dragenter', e => { e.preventDefault(); dragN++; document.body.classList.add('drag'); });
+addEventListener('dragleave', () => { if (--dragN <= 0){ dragN = 0; document.body.classList.remove('drag'); } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); dragN = 0; document.body.classList.remove('drag'); addFiles(e.dataTransfer.files); });
+refresh(); useFonts();
+</script>
+</body>
+</html>
